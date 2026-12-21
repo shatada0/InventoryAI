@@ -13,6 +13,7 @@ from services.api.schemas import (
     AdminPhoto,
     AdminScan,
     Asset,
+    AssetCreate,
     AssetEdit,
     Assignment,
     AuditEvent,
@@ -117,6 +118,33 @@ class AssignmentService:
                 ],
             )
 
+    def create_asset(self, actor: User, body: AssetCreate) -> RegistryAsset:
+        if actor.role not in ("admin", "registry_editor") or (
+            body.finding_id and actor.role != "admin"
+        ):
+            raise ApiError(403, "Нет права добавить объект.")
+        with self.uow() as uow:
+            if uow.registry.room(body.room_id) is None:
+                raise ApiError(404, "Помещение не найдено.")
+            asset = models.Asset(id=uuid4(), status="active", version=1)
+            if body.finding_id:
+                finding = uow.assignments.lock_finding(body.finding_id)
+                if finding is None or finding.payload["finding"]["kind"] != "extra":
+                    raise ApiError(404, "Дополнительная находка не найдена.")
+                assignment = require_assignment(uow, actor, finding.entity_id)
+                if assignment.room_id != body.room_id:
+                    raise ApiError(422, "Укажите помещение, где нашли предмет.")
+                if uow.assignments.registered(finding):
+                    raise ApiError(409, "Эту находку уже добавили в реестр.")
+                uow.assignments.audit(
+                    assignment.id,
+                    actor.id,
+                    "finding_registered",
+                    {"finding_id": str(finding.id), "asset_id": str(asset.id)},
+                )
+            uow.registry.add_asset(asset)
+            return self._save_asset(uow, asset, body)
+
     def edit_asset(self, actor: User, id: UUID, body: AssetEdit) -> RegistryAsset:
         if actor.role not in ("admin", "registry_editor"):
             raise ApiError(403, "Нет права редактировать реестр.")
@@ -130,20 +158,26 @@ class AssignmentService:
                 )
             if body.room_id != asset.room_id:
                 uow.registry.transfer(asset, body.room_id, actor.id)
-            asset.room_id = body.room_id
-            asset.inventory_number = body.inventory_number.strip()
-            asset.name = body.name.strip()
-            asset.category = body.category
-            asset.model = (body.model or "").strip() or None
-            asset.serial_number = (body.serial_number or "").strip() or None
             asset.version += 1
-            try:
-                uow.commit()
-            except IntegrityError as exc:
-                if getattr(exc.orig, "sqlstate", None) != "23505":
-                    raise
-                raise ApiError(409, "Инвентарный номер уже занят.") from exc
-            return RegistryAsset.model_validate(asset)
+            return self._save_asset(uow, asset, body)
+
+    @staticmethod
+    def _save_asset(
+        uow: UnitOfWork, asset: models.Asset, body: AssetCreate | AssetEdit
+    ) -> RegistryAsset:
+        asset.room_id = body.room_id
+        asset.inventory_number = body.inventory_number.strip()
+        asset.name = body.name.strip()
+        asset.category = body.category
+        asset.model = (body.model or "").strip() or None
+        asset.serial_number = (body.serial_number or "").strip() or None
+        try:
+            uow.commit()
+        except IntegrityError as exc:
+            if getattr(exc.orig, "sqlstate", None) != "23505":
+                raise
+            raise ApiError(409, "Инвентарный номер уже занят.") from exc
+        return RegistryAsset.model_validate(asset)
 
     def record_event(
         self, actor: User, body: Scan | Finding

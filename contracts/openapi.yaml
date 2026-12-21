@@ -20,6 +20,25 @@ paths:
               schema: {$ref: '#/components/schemas/Registry'}
         '401': &registryAuth {description: Authentication required}
         '403': &registryDenied {description: Insufficient registry privileges}
+    post:
+      operationId: createRegistryAsset
+      description: Admin or editor creates an asset. Only admins may link an extra finding by its history event ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssetCreate'}
+      responses:
+        '201':
+          description: Asset created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegistryAsset'}
+        '401': *registryAuth
+        '403': *registryDenied
+        '404': {description: Unknown room or finding}
+        '409': {description: Duplicate inventory number or processed finding}
+        '422': {description: Invalid data or wrong room}
   /api/v1/admin/registry/{id}:
     post:
       operationId: editAsset
@@ -1760,3 +1779,15 @@ components:
               to_room_id: *id001
               employee: *id002
               created_at_server: *id005
+    AssetCreate:
+      type: object
+      additionalProperties: false
+      required: [inventory_number, name, category, model, serial_number, room_id]
+      properties:
+        inventory_number: *registryText
+        name: *registryText
+        category: {enum: [chair, table, monitor, computer, projector, printer, other]}
+        model: *optionalText
+        serial_number: *optionalText
+        room_id: *id001
+        finding_id: {anyOf: [*id001, {type: 'null'}]}

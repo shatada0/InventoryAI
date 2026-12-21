@@ -7,6 +7,7 @@ from services.api.dependencies import Actor, Assignments
 from services.api.schemas import (
     ActivityKind,
     AdminActivity,
+    AssetCreate,
     AssetEdit,
     Assignment,
     CreateAssignment,
@@ -28,6 +29,13 @@ admin_router = APIRouter(prefix="/admin")
 @admin_router.get("/registry", operation_id="getRegistry")
 def registry(actor: Actor, service: Assignments) -> Registry:
     return service.registry(actor)
+
+
+@admin_router.post("/registry", status_code=201, operation_id="createRegistryAsset")
+def create_registry_asset(
+    body: AssetCreate, actor: Actor, service: Assignments
+) -> RegistryAsset:
+    return service.create_asset(actor, body)
 
 
 @admin_router.post("/registry/{id}", operation_id="editAsset")

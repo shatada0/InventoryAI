@@ -241,13 +241,20 @@ RegistryText = Annotated[str, Field(pattern=r"\S", max_length=255)]
 OptionalText = Annotated[str, Field(max_length=255)] | None
 
 
-class AssetEdit(DTO):
+class AssetFields(DTO):
     inventory_number: RegistryText
     name: RegistryText
     category: Category
     model: OptionalText
     serial_number: OptionalText
     room_id: UUID
+
+
+class AssetCreate(AssetFields):
+    finding_id: UUID | None = None
+
+
+class AssetEdit(AssetFields):
     version: Annotated[int, Field(ge=1, strict=True)]
 
 

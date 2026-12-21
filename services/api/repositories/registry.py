@@ -82,3 +82,6 @@ class RegistryRepository:
                 actor_id=actor_id,
             )
         )
+
+    def add_asset(self, asset: Asset) -> None:
+        self.session.add(asset)

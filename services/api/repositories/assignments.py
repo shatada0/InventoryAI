@@ -132,3 +132,22 @@ class AssignmentRepository:
             for snapshot in snapshots
             for asset in snapshot.assets
         )
+
+    def lock_finding(self, id: UUID) -> AuditEvent | None:
+        return self.session.scalar(
+            select(AuditEvent)
+            .where(AuditEvent.id == id, AuditEvent.event_type == "finding_recorded")
+            .with_for_update()
+        )
+
+    def registered(self, finding: AuditEvent) -> bool:
+        return (
+            self.session.scalar(
+                select(AuditEvent.id).where(
+                    AuditEvent.entity_id == finding.entity_id,
+                    AuditEvent.event_type == "finding_registered",
+                    AuditEvent.payload["finding_id"].as_string() == str(finding.id),
+                )
+            )
+            is not None
+        )

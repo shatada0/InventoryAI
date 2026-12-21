@@ -753,3 +753,60 @@ def test_registry_and_findings(system):
     assert [
         e["payload"]["finding"] for e in events if e["event_type"] == "finding_recorded"
     ] == [finding]
+
+
+def test_create_registry_asset(system):
+    client, _, _, _, room, asset, _, password = system
+    aid, inspector = assigned(system)
+    editor, reader, admin = [
+        login(client, name, password) for name in ("editor", "reader", "admin")
+    ]
+    path = "/api/v1/admin/registry"
+    body = {
+        "name": " Chair ",
+        "inventory_number": " NEW-1 ",
+        "category": "chair",
+        "model": "",
+        "serial_number": None,
+        "room_id": str(room.id),
+    }
+
+    def create(actor, **changes):
+        return client.post(path, headers=actor, json={**body, **changes})
+
+    for actor in (inspector, reader):
+        assert create(actor).status_code == 403
+    assert create(editor, name=" ").status_code == 422
+    assert create(editor, room_id=str(uuid4())).status_code == 404
+    response = create(editor)
+    assert response.status_code == 201
+    validate_response(response, "admin/registry")
+    assert response.json()["inventory_number"] == "NEW-1"
+    assert create(admin, inventory_number="NEW-1").status_code == 409
+    finding = {
+        "assignment_id": aid,
+        "client_event_id": str(uuid4()),
+        "created_at_client": None,
+        "capture_id": None,
+        "asset_id": None,
+        "kind": "extra",
+        "comment": "Chair",
+    }
+    fid = client.post("/api/v1/findings", headers=inspector, json=finding).json()["id"]
+    assert create(editor, inventory_number="NEW-2", finding_id=fid).status_code == 403
+    assert (
+        create(admin, inventory_number="NEW-2", finding_id=str(uuid4())).status_code
+        == 404
+    )
+    assert create(admin, finding_id=fid).status_code == 409
+    linked = create(admin, inventory_number="NEW-2", finding_id=fid)
+    assert linked.status_code == 201
+    assert create(admin, inventory_number="NEW-3", finding_id=fid).status_code == 409
+    events = client.get(f"/api/v1/assignments/{aid}/history", headers=admin).json()[
+        "events"
+    ]
+    assert events[-1]["payload"] == {"finding_id": fid, "asset_id": linked.json()["id"]}
+    snap = client.get(f"/api/v1/assignments/{aid}/snapshot", headers=inspector).json()
+    assert [a["id"] for a in snap["assets"]] == [str(asset.id)]
+    registry = client.get(path, headers=reader).json()
+    assert len(registry["assets"]) == 3 and registry["movements"] == []

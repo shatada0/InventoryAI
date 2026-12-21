@@ -241,3 +241,8 @@ summary { cursor: pointer; font-weight: 650; }
   border: 1px solid var(--border); border-radius: 10px; padding: 12px;
 }
 .registry-form :disabled { opacity: 1; color: var(--ink); background: var(--tint); }
+
+.admin-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.results-room summary { cursor: pointer; font-weight: 650; }
+.results-room h3 { margin-top: 16px; }
+.results-room .toolbar { flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 10px; }

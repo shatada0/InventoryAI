@@ -182,7 +182,10 @@ export default function Admin({ session, signOut }: { session: Session; signOut:
         </div>
       </div></header>
       <main className="admin-page">
-        <Link className="btn btn-secondary" to="/registry">Реестр объектов →</Link>
+        <nav className="admin-links">
+          <Link className="btn btn-primary" to="/results">Результаты инвентаризации</Link>
+          <Link className="btn btn-secondary" to="/registry">Реестр объектов</Link>
+        </nav>
         <div className="page-heading toolbar">
           <div>
             <h1>Журнал инвентаризации</h1>
