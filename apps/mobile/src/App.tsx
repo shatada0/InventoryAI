@@ -9,6 +9,7 @@ import Room from "./pages/Room";
 import Brand from "./components/Brand";
 
 const Scanner = lazy(() => import("./pages/Scanner"));
+const TaskManager = lazy(() => import("./pages/TaskManager"));
 const Results = lazy(() => import("./pages/Results"));
 const Registry = lazy(() => import("./pages/Registry"));
 const Admin = lazy(() => import("./pages/Admin"));
@@ -86,6 +87,9 @@ function App() {
         <Route path="/" element={session ? <Navigate to={session.role === "admin" ? "/admin" : registryOnly ? "/registry" : "/assignments"} replace /> : <Login onLogin={actions.signIn} />} />
         <Route path="/admin" element={session?.role === "admin"
           ? <Suspense fallback={loadingPage}><Admin session={session} signOut={actions.signOut} /></Suspense>
+          : <Navigate to="/" replace />} />
+        <Route path="/admin/assignments" element={session?.role === "admin"
+          ? <Suspense fallback={loadingPage}><TaskManager session={session} /></Suspense>
           : <Navigate to="/" replace />} />
         <Route path="/results" element={session?.role === "admin"
           ? <Suspense fallback={loadingPage}><Results session={session} /></Suspense>

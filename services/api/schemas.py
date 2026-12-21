@@ -47,13 +47,17 @@ class User(DTO):
     role: Role
 
 
-class CreateAssignment(DTO):
+class AssignmentFields(DTO):
     campaign_id: UUID
     room_id: UUID
     user_id: UUID
 
 
-class Assignment(CreateAssignment):
+class CreateAssignment(AssignmentFields):
+    client_event_id: UUID | None = None
+
+
+class Assignment(AssignmentFields):
     id: UUID
     room_label: NonEmpty
     status: AssignmentStatus
@@ -262,9 +266,12 @@ class RegistryAsset(AssetEdit):
     id: UUID
 
 
-class RegistryRoom(DTO):
+class LabeledOption(DTO):
     id: UUID
     label: str
+
+
+RegistryRoom = LabeledOption
 
 
 class Movement(DTO):
@@ -279,3 +286,9 @@ class Registry(DTO):
     assets: list[RegistryAsset]
     rooms: list[RegistryRoom]
     movements: list[Movement]
+
+
+class AssignmentOptions(DTO):
+    campaigns: list[LabeledOption]
+    rooms: list[LabeledOption]
+    inspectors: list[LabeledOption]

@@ -73,6 +73,7 @@ export default function Results({ session, findingsOnly = false }: { session: Se
   </>;
   return findingsOnly ? content : <main className="admin-page list">
     <nav className="admin-links">
+          <Link className="btn btn-primary" to="/admin/assignments">Задания</Link>
       <Link to="/admin" className="btn btn-back">← Журнал</Link>
       <Link to="/registry" className="btn btn-secondary">Реестр объектов</Link>
       <button className="btn btn-secondary" onClick={() => {

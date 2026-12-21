@@ -15,6 +15,7 @@ const STATUS: Record<AssignmentDTO["status"], string> = {
 export default function Assignments() {
   const { session, store, signOut } = useWorkspace();
   const [items, setItems] = useState<AssignmentDTO[] | null>(null);
+  const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -26,6 +27,7 @@ export default function Assignments() {
       try {
         const assignments = await api<AssignmentDTO[]>("/assignments", session.token);
         if (!active) return;
+        setNotice("");
         setItems(assignments);
         await db.cacheAssignments(assignments);
         // Bound memory use when many rooms need their first offline snapshot.
@@ -46,7 +48,7 @@ export default function Assignments() {
       }
     })().catch((error) => { if (active) setNotice(message(error)); });
     return () => { active = false; };
-  }, [session, store]);
+  }, [session, store, revision]);
 
   return (
     <main className="container">
@@ -54,6 +56,7 @@ export default function Assignments() {
         <h1>Мои задания</h1>
         <button className="btn btn-quiet" onClick={signOut}><LogOut size={17} /> Выйти</button>
       </div>
+      <button className="btn btn-secondary" onClick={() => setRevision(r => r + 1)}>Обновить задания</button>
       {notice && <p role="status" className="notice">{notice}</p>}
       {!items && !notice && <p role="status">Загружаем задания…</p>}
       {items?.length === 0 && <p>Назначений пока нет.</p>}
@@ -63,6 +66,7 @@ export default function Assignments() {
             <span className="media-icon"><DoorOpen size={22} aria-hidden="true" /></span>
             <div className="media-body">
               <h3>{item.room_label}</h3>
+              <p>Задание · {item.id.slice(0, 8)}</p>
               <span className={`status ${item.status === "in_progress" ? "status-process" : ""}`}>
                 {STATUS[item.status]}
               </span>

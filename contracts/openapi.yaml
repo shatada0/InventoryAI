@@ -39,6 +39,17 @@ paths:
         '404': {description: Unknown room or finding}
         '409': {description: Duplicate inventory number or processed finding}
         '422': {description: Invalid data or wrong room}
+  /api/v1/admin/assignment-options:
+    get:
+      operationId: assignmentOptions
+      responses:
+        '200':
+          description: Active campaigns, rooms and active inspectors for an administrator
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentOptions'}
+        '401': *registryAuth
+        '403': {description: Administrator required}
   /api/v1/admin/registry/{id}:
     post:
       operationId: editAsset
@@ -285,6 +296,7 @@ paths:
                 $ref: '#/components/schemas/Error'
     post:
       operationId: createAssignment
+      description: Optional client_event_id prevents duplicate assignments on retry. A replay returns the same assignment ID with 201. Changed fields with the same key return 409.
       responses:
         '201':
           description: OK
@@ -1696,10 +1708,25 @@ components:
       required:
       - client_event_id
       - comment
+    AssignmentOptions:
+      type: object
+      required: [campaigns, rooms, inspectors]
+      additionalProperties: false
+      properties:
+        campaigns: &assignmentChoices
+          type: array
+          items:
+            type: object
+            required: [id, label]
+            additionalProperties: false
+            properties: {id: *id001, label: *id002}
+        rooms: *assignmentChoices
+        inspectors: *assignmentChoices
     CreateAssignment:
       type: object
       additionalProperties: false
       properties:
+        client_event_id: *id001
         campaign_id: *id001
         room_id: *id001
         user_id: *id001

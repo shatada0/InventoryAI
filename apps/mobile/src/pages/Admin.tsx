@@ -183,6 +183,7 @@ export default function Admin({ session, signOut }: { session: Session; signOut:
       </div></header>
       <main className="admin-page">
         <nav className="admin-links">
+          <Link className="btn btn-primary" to="/admin/assignments">Задания</Link>
           <Link className="btn btn-primary" to="/results">Результаты инвентаризации</Link>
           <Link className="btn btn-secondary" to="/registry">Реестр объектов</Link>
         </nav>

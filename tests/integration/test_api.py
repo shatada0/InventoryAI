@@ -810,3 +810,56 @@ def test_create_registry_asset(system):
     assert [a["id"] for a in snap["assets"]] == [str(asset.id)]
     registry = client.get(path, headers=reader).json()
     assert len(registry["assets"]) == 3 and registry["movements"] == []
+
+
+def test_assignment_options_and_retries(system):
+    client, engine, users, campaign, room, _, _, password = system
+    path = "/api/v1/admin/assignment-options"
+    admin = login(client, "admin", password)
+    with Session(engine) as db:
+        db.get(models.User, users["other"].id).is_active = False
+        closed = models.Campaign(name="Finished", status="closed", starts_at=utc_now())
+        db.add(closed)
+        db.flush()
+        closed_id = str(closed.id)
+        db.commit()
+    response = client.get(path, headers=admin)
+    assert response.status_code == 200
+    validate_response(response, "admin/assignment-options")
+    data = response.json()
+    assert data["inspectors"] == [
+        {"id": str(users["inspector"].id), "label": "inspector"}
+    ]
+    assert [r["id"] for r in data["rooms"]] == [str(room.id)]
+    assert [c["id"] for c in data["campaigns"]] == [str(campaign.id)]
+    body = {
+        **assignment_request(campaign, room, users["inspector"]),
+        "client_event_id": str(uuid4()),
+    }
+    url = "/api/v1/assignments"
+    for role in ("reader", "editor", "reviewer", "inspector"):
+        headers = login(client, role, password)
+        assert client.get(path, headers=headers).status_code == 403
+        assert client.post(url, headers=headers, json=body).status_code == 403
+    assert (
+        client.post(
+            url, headers=admin, json={**body, "campaign_id": closed_id}
+        ).status_code
+        == 422
+    )
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(
+            pool.map(lambda _: client.post(url, headers=admin, json=body), range(2))
+        )
+    assert [r.status_code for r in responses] == [201, 201]
+    assert responses[0].json() == responses[1].json()
+    validate_response(responses[0], "assignments")
+    assert (
+        client.post(
+            url, headers=admin, json={**body, "room_id": str(uuid4())}
+        ).status_code
+        == 409
+    )
+    assert client.get(url, headers=login(client, "inspector", password)).json() == [
+        responses[0].json()
+    ]

@@ -16,12 +16,14 @@ from services.api.schemas import (
     AssetCreate,
     AssetEdit,
     Assignment,
+    AssignmentOptions,
     AuditEvent,
     Challenge,
     CreateAssignment,
     Finding,
     Group,
     History,
+    LabeledOption,
     Movement,
     Receipt,
     Registry,
@@ -313,20 +315,60 @@ class AssignmentService:
             items=items,
         )
 
+    def assignment_options(self, actor: User) -> AssignmentOptions:
+        if actor.role != "admin":
+            raise ApiError(403, "Создавать задания может только администратор.")
+        with self.uow() as uow:
+            return AssignmentOptions(
+                campaigns=[
+                    LabeledOption(id=c.id, label=c.name)
+                    for c in uow.registry.active_campaigns()
+                ],
+                rooms=[
+                    RegistryRoom(id=r.id, label=f"{building} · {r.code} — {r.name}")
+                    for r, building in uow.registry.rooms()
+                ],
+                inspectors=[
+                    LabeledOption(id=u.id, label=u.username)
+                    for u in uow.registry.inspectors()
+                ],
+            )
+
     def create(self, actor: User, body: CreateAssignment) -> Assignment:
         if actor.role != "admin":
             raise ApiError(403, "Создавать задания может только администратор.")
         with self.uow() as uow:
+            fields = body.model_dump(exclude={"client_event_id"})
+            payload = body.model_dump(mode="json", exclude={"client_event_id"})
+            if body.client_event_id is not None:
+                # Serialize concurrent retries for the same administrator.
+                uow.registry.user(actor.id, lock=True)
+                previous = uow.assignments.audit_by_client(
+                    actor.id, body.client_event_id
+                )
+                if previous:
+                    if (
+                        previous.event_type != "assignment_created"
+                        or previous.payload != payload
+                    ):
+                        raise ApiError(
+                            409, "Этот запрос уже использован для другого задания."
+                        )
+                    return Assignment.model_validate(
+                        require_assignment(uow, actor, previous.entity_id)
+                    )
             room = uow.registry.room(body.room_id)
             campaign = uow.registry.campaign(body.campaign_id)
             user = uow.registry.user(body.user_id)
             if room is None or campaign is None or user is None:
                 raise ApiError(404, "Кампания, аудитория или исполнитель не найдены.")
+            if campaign.status != "active":
+                raise ApiError(422, "Выберите активную кампанию.")
             if not user.is_active or user.role != "inspector":
                 raise ApiError(422, "Выберите действующего инспектора.")
 
             assignment = models.Assignment(
-                id=uuid4(), **body.model_dump(), room_label=f"{room.code} — {room.name}"
+                id=uuid4(), **fields, room_label=f"{room.code} — {room.name}"
             )
             assets = uow.registry.assets(room.id)
             photo_ids: dict[UUID, list[UUID]] = defaultdict(list)
@@ -369,7 +411,8 @@ class AssignmentService:
                 assignment.id,
                 actor.id,
                 "assignment_created",
-                body.model_dump(mode="json"),
+                payload,
+                client_event_id=body.client_event_id,
             )
             result = Assignment.model_validate(assignment)
             uow.commit()

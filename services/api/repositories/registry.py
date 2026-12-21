@@ -11,8 +11,8 @@ class RegistryRepository:
     def __init__(self, session: Session):
         self.session = session
 
-    def user(self, id: UUID) -> User | None:
-        return self.session.get(User, id)
+    def user(self, id: UUID, *, lock: bool = False) -> User | None:
+        return self.session.get(User, id, with_for_update=lock)
 
     def user_by_name(self, username: str) -> User | None:
         return self.session.scalar(select(User).where(User.username == username))
@@ -85,3 +85,17 @@ class RegistryRepository:
 
     def add_asset(self, asset: Asset) -> None:
         self.session.add(asset)
+
+    def active_campaigns(self):
+        return self.session.scalars(
+            select(Campaign)
+            .where(Campaign.status == "active")
+            .order_by(Campaign.starts_at.desc(), Campaign.id)
+        )
+
+    def inspectors(self):
+        return self.session.scalars(
+            select(User)
+            .where(User.role == "inspector", User.is_active.is_(True))
+            .order_by(User.username)
+        )

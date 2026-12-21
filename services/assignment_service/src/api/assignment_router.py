@@ -10,6 +10,7 @@ from services.api.schemas import (
     AssetCreate,
     AssetEdit,
     Assignment,
+    AssignmentOptions,
     CreateAssignment,
     Finding,
     History,
@@ -24,6 +25,11 @@ from services.api.schemas import (
 router = APIRouter(prefix="/assignments")
 scan_router = APIRouter()
 admin_router = APIRouter(prefix="/admin")
+
+
+@admin_router.get("/assignment-options", operation_id="assignmentOptions")
+def assignment_options(actor: Actor, service: Assignments) -> AssignmentOptions:
+    return service.assignment_options(actor)
 
 
 @admin_router.get("/registry", operation_id="getRegistry")
